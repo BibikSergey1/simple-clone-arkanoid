@@ -47,7 +47,6 @@ Widget::~Widget()
         qDebug() << "Timer stopped";
     }
 
-    // Уведомляем игру о завершении
     if (auto* game = Game::getInstance())
     {
         game->gameEnd();
@@ -96,7 +95,6 @@ void Widget::paintEvent(QPaintEvent *event)
         fps = frameCount;
         frameCount = 0;
         lastTime = QTime::currentTime();
-    //     qDebug() << "FPS:" << fps;  // Для отладки
     }
 
     QPainter p(this);
@@ -111,7 +109,7 @@ void Widget::paintEvent(QPaintEvent *event)
         game->gamePaint(&p);
     }
 
-    // Опционально: показываем FPS на экране
+    // Для отладки.
     p.setPen(Qt::green);
     p.drawText(width() - 80, 16, QString("FPS: %1").arg(fps));
 }
@@ -120,46 +118,31 @@ void Widget::timerEvent(QTimerEvent *event)
 {
     QWidget::timerEvent(event);
 
-    // Проверяем ID таймера
     if (event->timerId() != m_timer_id)
     {
         return;
     }
 
-    // Проверяем паузу
     if (m_pause)
     {
         update();
         return;
     }
 
-    // Проверяем игру
     auto* game = Game::getInstance();
     if (!game)
     {
-        // Если игры нет — останавливаем таймер
         killTimer(m_timer_id);
         m_timer_id = 0;
         return;
     }
 
-    // Игровой цикл
     game->gameCycle();
     update();
-
-    // Для отладки (можно убрать в релизе)
-    // static int tickCount = 0;
-    // tickCount++;
-    // if (tickCount % 125 == 0)
-    // {  // Примерно раз в секунду
-    //     qDebug() << "Game cycle tick:" << tickCount;
-    // }
-
 }
 
 void Widget::keyPressEvent(QKeyEvent *event)
 {
-    // Игнорируем автоповтор, чтобы не спамить
     if (event->isAutoRepeat())
     {
         return;
@@ -172,23 +155,20 @@ void Widget::keyPressEvent(QKeyEvent *event)
     case Qt::Key_Left:
         m_left = true;
         changed = true;
-        //qDebug() << "Left pressed";
         break;
 
     case Qt::Key_Right:
         m_right = true;
         changed = true;
-        //qDebug() << "Right pressed";
         break;
 
     case Qt::Key_P:
-    case Qt::Key_Pause:  // Поддержка клавиши Pause
+    case Qt::Key_Pause:
         m_pause = !m_pause;
         changed = true;
-        //qDebug() << "Pause toggled:" << (m_pause ? "ON" : "OFF");
         break;
 
-    case Qt::Key_Escape:  // Добавим выход по Escape
+    case Qt::Key_Escape:
         close();
         return;
 
@@ -212,7 +192,6 @@ void Widget::keyPressEvent(QKeyEvent *event)
 
 void Widget::keyReleaseEvent(QKeyEvent *event)
 {
-    // Игнорируем автоповтор
     if (event->isAutoRepeat())
     {
         return;
@@ -225,13 +204,11 @@ void Widget::keyReleaseEvent(QKeyEvent *event)
     case Qt::Key_Left:
         m_left = false;
         changed = true;
-        // qDebug() << "Left released";
         break;
 
     case Qt::Key_Right:
         m_right = false;
         changed = true;
-        // qDebug() << "Right released";
         break;
 
     default:

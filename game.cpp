@@ -37,7 +37,6 @@ void Game::resetPaddleWidth()
 
     m_sprite_paddle->kill();
 
-    // Создаём стандартную
     m_sprite_paddle = new Sprite(m_pixmap_paddle, m_paddle_bounds, BA_STOP, this);
     m_sprite_paddle->setPosition(newLeft, PADDLE_Y);
     m_game_engine->addSprite(m_sprite_paddle);
@@ -58,21 +57,19 @@ void Game::disableFastBall()
         if (m_sprite_ball[i])
         {
             QPoint vel = m_sprite_ball[i]->getVelocity();
-            // Сохраняем направление, делим скорость на коэффициент
             double vx = static_cast<double>(vel.x()) / m_fastBallSpeedFactor;
             double vy = static_cast<double>(vel.y()) / m_fastBallSpeedFactor;
             int newVx = qRound(vx);
             int newVy = qRound(vy);
-            // Не допускаем нулевую скорость
+
             if (newVx == 0 && newVy == 0)
             {
                 newVx = (vel.x() > 0) ? 2 : (vel.x() < 0) ? -2 : 2;
                 newVy = (vel.y() > 0) ? 2 : (vel.y() < 0) ? -2 : 2;
             }
+
             m_sprite_ball[i]->setVelocity(newVx, newVy);
-            // Возвращаем обычную текстуру
             m_sprite_ball[i]->setPixmap(m_pixmap_ball);
-            // Обновляем коллизию
             QRect pos = m_sprite_ball[i]->getPosition();
             m_sprite_ball[i]->setPosition(pos);
         }
@@ -110,7 +107,6 @@ bool Game::gameInitialize(int w, int h)
 
 void Game::gameEnd()
 {
-    // Clear the sprites
     m_game_engine->cleanupSprites();
 }
 
@@ -206,14 +202,6 @@ void Game::createLevel()
             "SBBBBBUBBBS"
             "SBBBUUBBBBS"
             "SSSSSSSSSSS";
-
-        // level =
-        //     "           "
-        //     "           "
-        //     "S         S"
-        //     "S    B    S"
-        //     "S         S"
-        //     "SSSSSSSSSSS";
     }
     else if (m_level == 4)
     {
@@ -343,12 +331,12 @@ void Game::createLevel()
                 pBlock = new Sprite(m_pixmap_block_blue, m_bounds, BA_BOUNCE);
                 ++m_count_blocks;
             }
-            else if(ch == 'R')   // тип блока – два удара
+            else if(ch == 'R')
             {
                 pBlock = new Sprite(m_pixmap_block_2hit, m_bounds, BA_BOUNCE);
-                ++m_count_blocks;   // считаем как один блок, но с двумя жизнями
+                ++m_count_blocks;
             }
-            else if(ch == 'S')   // тип блока – неразбиваемый
+            else if(ch == 'S')
             {
                 pBlock = new Sprite(m_pixmap_block_solid, m_bounds, BA_BOUNCE);
             }
@@ -379,7 +367,6 @@ void Game::createBall()
 
 void Game::newGame()
 {
-    // Clear the sprites
     m_game_engine->cleanupSprites();
 
     m_bounds = QRect(0, 0, m_width_wnd, m_height_wnd);
@@ -388,7 +375,7 @@ void Game::newGame()
                           BLOCK_SIZE.height() * 2 - UP_MARGIN,
                           m_width_wnd-BALL_MARGIN_RIGHT,
                           m_height_wnd - 1);
-    // paddle
+
     m_paddle_bounds = QRect(PADDLE_MARGIN_LEFT,
                             BLOCK_SIZE.height() * 2 - UP_MARGIN,
                             m_width_wnd-PADDLE_MARGIN_RIGHT,
@@ -400,11 +387,9 @@ void Game::newGame()
     m_originalPaddleWidth = m_sprite_paddle->getWidth();
     m_originalPaddleHeight = m_sprite_paddle->getHeight();
 
-    // blocks
     m_level = 1;
     createLevel();
 
-    // balls
     createBall();
 
     QTimer::singleShot(DELAY_MS, this, [this]()
@@ -426,7 +411,6 @@ void Game::newGame()
         m_ballLaunched = true;
     });
 
-    // Background
     m_background = std::make_unique<StarryBackground>(m_width_wnd, m_height_wnd);
 
     m_sprite_saucer = new Sprite(m_pixmap_saucer, m_game_bounds, BA_BOUNCE);
@@ -451,6 +435,8 @@ void Game::newGame()
     connect(m_enemyRespawnTimer, &QTimer::timeout, this, &Game::respawnEnemy);
 
     m_paddleShieldFrames = 0;
+
+    resetBallAcceleration();
 }
 
 void Game::gameActivate()
@@ -468,13 +454,12 @@ void Game::removeEnemy()
     if (m_enemyRespawnTimer && m_enemyRespawnTimer->isActive())
         m_enemyRespawnTimer->stop();
 
-    // Удаляем спрайт врага, если он есть
     if (m_enemyExists)
     {
         m_game_engine->cleanupSprites(m_pixmap_bat);
         m_enemyExists = false;
     }
-    // Также удаляем все бомбы (чтобы не висели)
+
     m_game_engine->cleanupSprites(m_pixmap_missile_bat);
 }
 
@@ -495,33 +480,28 @@ void Game::scheduleEnemyRespawn(int delayMs)
 
 void Game::drawWalls(QPainter* p)
 {
-    // Настраиваемый отступ сверху
     const int topOffset = 25;
 
-    // Параметры блоков стены
-    int blockH = m_pixmap_wall_h.height();   // высота горизонтальной стены (блок)
-    int blockW_h = m_pixmap_wall_h.width();  // ширина одного блока горизонтальной стены
-    int blockV = m_pixmap_wall_v.width();    // ширина вертикальной стены (блок)
-    int blockH_v = m_pixmap_wall_v.height(); // высота одного блока вертикальной стены
+    int blockH = m_pixmap_wall_h.height();
+    int blockW_h = m_pixmap_wall_h.width();
+    int blockV = m_pixmap_wall_v.width();
+    int blockH_v = m_pixmap_wall_v.height();
 
-    int gap = 2; // зазор между блоками
+    int gap = 2;
 
-    // Горизонтальная стена – рисуем только блоки, целиком влезающие по ширине
     int topY = topOffset;
     for (int x = 1; x + blockW_h <= m_width_wnd; x += blockW_h + gap)
     {
         p->drawPixmap(x, topY, blockW_h, blockH, m_pixmap_wall_h);
     }
 
-    // Левая вертикальная стена – проверяем, что блок влезает по высоте
     int leftX = 0;
-    int startY = topY + blockH + gap;   // ниже верхней стены + зазор
+    int startY = topY + blockH + gap;
     for (int y = startY; y + blockH_v <= m_height_wnd; y += blockH_v + gap)
     {
         p->drawPixmap(leftX, y, blockV, blockH_v, m_pixmap_wall_v);
     }
 
-    // Правая вертикальная стена – аналогично
     int rightX = m_width_wnd - blockV;
     for (int y = startY; y + blockH_v <= m_height_wnd; y += blockH_v + gap)
     {
@@ -560,6 +540,11 @@ void Game::gamePaint(QPainter* p)
     {
         p->drawPixmap(m_width_wnd/2-m_pixmap_game_over.width()/2, m_height_wnd/3, m_pixmap_game_over);
     }
+
+    // Для отладки.
+    p->setPen(Qt::yellow);
+    p->drawText(m_width_wnd - 160, 16,
+                QString("Accel: %1").arg(m_speedAccel, 0, 'f', 2));
 }
 
 void Game::gameCycle()
@@ -772,7 +757,9 @@ void Game::collisBallPaddle(Sprite* pSpriteHitter, Sprite* pSpriteHittee)
     double speed = std::hypot(oldVel.x(), oldVel.y());
     //    Ограничиваем скорость: минимум = BALL_SPEED * 1.25 (чуть выше стартовой),
     //    максимум = MAX_BALL_SPEED. Так мяч не будет слишком медленным или быстрым.
-    speed = qBound(static_cast<double>(BALL_SPEED) * 1.25, speed, static_cast<double>(m_currentMaxBallSpeed));
+    speed = qBound(effectiveBaseBallSpeed(),
+                   speed,
+                   static_cast<double>(effectiveMaxBallSpeed()));
 
     // 8. Новые компоненты скорости
     //    Пересчитываем скорость из желаемого модуля и угла.
@@ -797,6 +784,9 @@ void Game::collisBallPaddle(Sprite* pSpriteHitter, Sprite* pSpriteHittee)
                                pSpriteHitter->getPosition().y() - 2);
 
     m_paddleShieldFrames = SHIELD_DURATION;
+
+    // Ускоряем мяч за каждый удар о платформу
+    m_speedAccel = qMin(m_speedAccel + SPEED_ACCEL_PER_PADDLE, SPEED_ACCEL_MAX);
 }
 
 void Game::collisBonusPaddle(Sprite* pSpriteHitter, Sprite* pSpriteHittee)
@@ -998,6 +988,8 @@ void Game::createNewLevel(Sprite* pSpriteHitter)
 {
     m_solidOnlyHits = 0;
 
+    resetBallAcceleration();
+
     // Отменить респавн и удалить врага
     if (m_enemyRespawnTimer->isActive())
         m_enemyRespawnTimer->stop();
@@ -1138,6 +1130,8 @@ void Game::collisBallBricks(Sprite* pSpriteHitter, Sprite* pSpriteHittee)
         pSpriteHittee->kill();
         --m_count_blocks;
 
+        m_speedAccel = qMin(m_speedAccel + SPEED_ACCEL_PER_BLOCK, SPEED_ACCEL_MAX);
+
         if (m_blockHitSound && m_blockHitSound->isLoaded())
         {
             m_blockHitSound->play();
@@ -1255,8 +1249,9 @@ void Game::collisBallBricks(Sprite* pSpriteHitter, Sprite* pSpriteHittee)
 
         // Ограничиваем скорость после отскока
         QPoint vel = pSpriteHitter->getVelocity();
-        vel.setX(qBound(-m_currentMaxBallSpeed, vel.x(), m_currentMaxBallSpeed));
-        vel.setY(qBound(-m_currentMaxBallSpeed, vel.y(), m_currentMaxBallSpeed));
+        const int speedCap = effectiveMaxBallSpeed();
+        vel.setX(qBound(-speedCap, vel.x(), speedCap));
+        vel.setY(qBound(-speedCap, vel.y(), speedCap));
 
         if (vel.x() == 0 && vel.y() != 0)
             vel.setX((random(0, 1) == 0) ? 2 : -2);
@@ -1276,12 +1271,16 @@ void Game::collisBallBricks(Sprite* pSpriteHitter, Sprite* pSpriteHittee)
                 checkRandomBonus(pSpriteHitter);
                 pSpriteHittee->kill();
                 --m_count_blocks;
+
+                m_speedAccel = qMin(m_speedAccel + SPEED_ACCEL_PER_BLOCK, SPEED_ACCEL_MAX);
             }
             else if (blockPix == m_pixmap_block || blockPix == m_pixmap_block_blue)
             {
                 checkRandomBonus(pSpriteHitter);
                 pSpriteHittee->kill();
                 --m_count_blocks;
+
+                m_speedAccel = qMin(m_speedAccel + SPEED_ACCEL_PER_BLOCK, SPEED_ACCEL_MAX);
             }
 
             if (m_blockHitSound && m_blockHitSound->isLoaded())
@@ -1363,6 +1362,8 @@ void Game::loseLife()
 
     m_solidOnlyHits = 0;
 
+    resetBallAcceleration();
+
     if (m_num_lives == 0)
     {
         m_game_over = true;
@@ -1430,6 +1431,21 @@ void Game::loseLife()
     });
 
     scheduleEnemyRespawn(2000);
+}
+
+int Game::effectiveMaxBallSpeed() const
+{
+    return static_cast<int>(m_currentMaxBallSpeed + m_speedAccel);
+}
+
+double Game::effectiveBaseBallSpeed() const
+{
+    return static_cast<double>(BALL_SPEED) * 1.25 + m_speedAccel;
+}
+
+void Game::resetBallAcceleration()
+{
+    m_speedAccel = 0.0f;
 }
 
 void Game::spriteDying(Sprite* pSprite)

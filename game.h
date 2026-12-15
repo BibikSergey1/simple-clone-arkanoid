@@ -187,6 +187,17 @@ private:
 
     int m_solidOnlyHits = 0;          // счётчик подряд идущих столкновений только с solid
     static const int SOLID_HIT_LIMIT = 30;  // порог для применения сильного возмущения
+
+    // --- Ускорение мяча по мере игры ---
+    float m_speedAccel = 0.0f;                       // Накопленное ускорение (0..SPEED_ACCEL_MAX)
+
+    static constexpr float SPEED_ACCEL_PER_BLOCK  = 0.10f;  // +0.1 за каждый разрушенный блок
+    static constexpr float SPEED_ACCEL_PER_PADDLE = 0.05f;  // +0.05 за каждый удар о платформу
+    static constexpr float SPEED_ACCEL_MAX        = 2.0f;   // Потолок: +2 к базовой скорости
+
+    int    effectiveMaxBallSpeed() const;
+    double effectiveBaseBallSpeed() const;
+    void   resetBallAcceleration();
 };
 
 #endif // GAME_H
