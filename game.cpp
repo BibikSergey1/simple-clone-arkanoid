@@ -359,6 +359,9 @@ void Game::createBall()
     Sprite* newBall = new Sprite(m_pixmap_ball, m_game_bounds, BA_BOUNCE, this);
     newBall->setPosition(m_width_wnd/2 - newBall->getWidth()/2,
                          m_sprite_paddle->getPosition().y() - newBall->getHeight());
+
+    newBall->enableTrail(4, 160);
+
     m_game_engine->addSprite(newBall);
     m_sprite_ball[0] = newBall;
     for (int i = 1; i < BALLS; ++i)
@@ -842,6 +845,7 @@ void Game::collisBonusPaddle(Sprite* pSpriteHitter, Sprite* pSpriteHittee)
                     // Создаём новый мяч (обычный или быстрый в зависимости от активного бонуса)
                     Sprite* newBall = new Sprite(m_pixmap_ball, m_game_bounds, BA_BOUNCE, this);
                     newBall->setPosition(existingBallPos);
+                    newBall->enableTrail(4, 160);
 
                     float factor = m_fastBallActive ? m_fastBallSpeedFactor : 1.0f;
                     int baseVelX = random(-m_vel_x, m_vel_x);

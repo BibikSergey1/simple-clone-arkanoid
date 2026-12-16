@@ -56,6 +56,12 @@ public:
 
     bool isAlive() const { return !dying_; }
 
+    // Trail (визуальный шлейф)
+    void enableTrail(int length = 4, int alpha_start = 160);
+    void disableTrail();
+    void clearTrail() { trail_positions_.clear(); }
+    bool isTrailEnabled() const { return trail_enabled_; }
+
 protected:
     QPixmap pixmap_;
 
@@ -82,6 +88,13 @@ protected:
     // Helper Methods
     virtual void  calcCollisionRect();
     void updateFrame();
+
+    // Trail
+    bool trail_enabled_ = false;
+    int  trail_length_ = 4;          // сколько точек хранить
+    int  trail_alpha_start_ = 160;   // непрозрачность самой «свежей» точки (0..255)
+    QVector<QPoint> trail_positions_; // от старых к новым
+    void drawTrail(QPainter* p);
 };
 
 #endif // SPRITE_H

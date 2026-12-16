@@ -86,6 +86,29 @@ void Sprite::updateFrame()
   }
 }
 
+void Sprite::drawTrail(QPainter *p)
+{
+    // Только для обычных (не анимационных) спрайтов,
+    // т.к. pixmap_ у них — ровно один кадр
+    if (!trail_enabled_ || trail_positions_.isEmpty() ||
+        pixmap_.isNull() || num_frames_ != 1)
+        return;
+
+    const int n = trail_positions_.size();
+
+    p->save();
+    for (int i = 0; i < n; ++i)
+    {
+        // i=0 — самый старый (бледный), i=n-1 — самый свежий
+        const double t = static_cast<double>(i + 1) / (n + 1);
+        const int alpha = static_cast<int>(trail_alpha_start_ * t);
+        if (alpha <= 0) continue;
+        p->setOpacity(alpha / 255.0);
+        p->drawPixmap(trail_positions_[i], pixmap_);
+    }
+    p->restore();  // восстанавливаем opacity
+}
+
 bool Sprite::testCollision(Sprite* pTestSprite)
 {
     QRect& rcTest = pTestSprite->getCollision();
@@ -112,6 +135,9 @@ void Sprite::draw(QPainter *p)
     // Draw the sprite if it isn't hidden
     if (!hidden_)
     {
+        if (trail_enabled_)
+            drawTrail(p);
+
         if (num_frames_ == 1)
             p->drawPixmap(rect_position_.left(), rect_position_.top(), pixmap_);
         else
@@ -247,7 +273,19 @@ SPRITEACTION Sprite::update()
         }
     }
 
-  setPosition(ptNewPosition);
+    // --- Trail: сохраняем позицию, с которой мяч уходит ---
+    if (trail_enabled_ && trail_length_ > 0)
+    {
+        const QPoint cur = rect_position_.topLeft();
+        if (trail_positions_.isEmpty() || trail_positions_.last() != cur)
+        {
+            trail_positions_.append(cur);
+            while (trail_positions_.size() > trail_length_)
+                trail_positions_.removeFirst();
+        }
+    }
+
+    setPosition(ptNewPosition);
 
   return SA_NONE;
 }
@@ -265,4 +303,19 @@ void Sprite::setWidth(int width)
     QRect pos = rect_position_;
     pos.setWidth(width);
     setPosition(pos); // здесь уже вызовется calcCollisionRect
+}
+
+void Sprite::enableTrail(int length, int alpha_start)
+{
+    trail_enabled_ = true;
+    trail_length_  = qMax(1, length);
+    trail_alpha_start_ = qBound(0, alpha_start, 255);
+    trail_positions_.clear();
+    trail_positions_.reserve(trail_length_);
+}
+
+void Sprite::disableTrail()
+{
+    trail_enabled_ = false;
+    trail_positions_.clear();
 }
