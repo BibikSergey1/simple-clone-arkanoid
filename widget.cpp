@@ -20,6 +20,8 @@ Widget::Widget(QWidget *parent)
     ui->setupUi(this);
     resize(m_contentWidth, m_contentHeight);
 
+    setStyleSheet("background-color: black;");
+
     m_timer_id = startTimer(16);
 
     auto* game = Game::getInstance();
@@ -106,7 +108,12 @@ void Widget::paintEvent(QPaintEvent *event)
 
     if (auto* game = Game::getInstance())
     {
+        p.save();
+        const QPoint shake = game->currentShakeOffset();
+        if (!shake.isNull())
+            p.translate(shake);
         game->gamePaint(&p);
+        p.restore();
     }
 
     // Для отладки.

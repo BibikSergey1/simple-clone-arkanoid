@@ -554,6 +554,20 @@ void Game::gameCycle()
 {
     m_background->update();
 
+    // Затухание screen shake — на КАЖДЫЙ тик ровно один шаг.
+    // Размещено в начале цикла, чтобы свежезапущенный shake
+    // не «съедался» в том же кадре.
+    if (m_shakeFrames > 0)
+    {
+        --m_shakeFrames;
+        m_shakeIntensity *= 0.7f;
+        if (m_shakeFrames == 0 || m_shakeIntensity < 0.5f)
+        {
+            m_shakeFrames    = 0;
+            m_shakeIntensity = 0.0f;
+        }
+    }
+
     if (!m_game_over)
     {
         if (!m_game_win)
@@ -1134,6 +1148,8 @@ void Game::collisBallBricks(Sprite* pSpriteHitter, Sprite* pSpriteHittee)
         pSpriteHittee->kill();
         --m_count_blocks;
 
+        triggerShake(2.0f, SHAKE_FRAMES_DEFAULT);
+
         m_speedAccel = qMin(m_speedAccel + SPEED_ACCEL_PER_BLOCK, SPEED_ACCEL_MAX);
 
         if (m_blockHitSound && m_blockHitSound->isLoaded())
@@ -1276,6 +1292,8 @@ void Game::collisBallBricks(Sprite* pSpriteHitter, Sprite* pSpriteHittee)
                 pSpriteHittee->kill();
                 --m_count_blocks;
 
+                triggerShake(2.0f, SHAKE_FRAMES_DEFAULT);
+
                 m_speedAccel = qMin(m_speedAccel + SPEED_ACCEL_PER_BLOCK, SPEED_ACCEL_MAX);
             }
             else if (blockPix == m_pixmap_block || blockPix == m_pixmap_block_blue)
@@ -1283,6 +1301,8 @@ void Game::collisBallBricks(Sprite* pSpriteHitter, Sprite* pSpriteHittee)
                 checkRandomBonus(pSpriteHitter);
                 pSpriteHittee->kill();
                 --m_count_blocks;
+
+                triggerShake(2.0f, SHAKE_FRAMES_DEFAULT);
 
                 m_speedAccel = qMin(m_speedAccel + SPEED_ACCEL_PER_BLOCK, SPEED_ACCEL_MAX);
             }
@@ -1784,4 +1804,28 @@ void Game::updateSaucer()
 bool Game::enemyExists() const
 {
     return m_enemyExists;
+}
+
+void Game::triggerShake(float baseIntensity, int frames)
+{
+    // Сила зависит от накопленного ускорения мяча:
+    // чем быстрее разогнан мяч, тем заметнее тряска.
+    float amp = baseIntensity + m_speedAccel;
+    amp = qBound(1.0f, amp, SHAKE_AMP_MAX);
+
+    // Перезапускаем таймер, если новая тряска не слабее текущей
+    if (amp >= m_shakeIntensity || m_shakeFrames == 0)
+    {
+        m_shakeIntensity = amp;
+        m_shakeFrames    = frames;
+    }
+}
+
+QPoint Game::currentShakeOffset()
+{
+    if (m_shakeFrames <= 0 || m_shakeIntensity < 0.5f)
+        return QPoint(0, 0);
+
+    int amp = qMax(1, static_cast<int>(std::round(m_shakeIntensity)));
+    return QPoint(random(-amp, amp), random(-amp, amp));
 }

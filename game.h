@@ -29,6 +29,9 @@ public:
     void setBallLaunched(bool isLaunched) { m_ballLaunched = isLaunched; }
     bool enemyExists() const;
 
+    void   triggerShake(float baseIntensity, int frames);
+    QPoint currentShakeOffset();
+
 private:
     void addEnemy();
     void newGame();
@@ -198,6 +201,13 @@ private:
     int    effectiveMaxBallSpeed() const;
     double effectiveBaseBallSpeed() const;
     void   resetBallAcceleration();
+
+    // --- Screen shake ---
+    int   m_shakeFrames    = 0;      // сколько кадров ещё трясёт
+    float m_shakeIntensity = 0.0f;   // текущая амплитуда в пикселях (0..SHAKE_AMP_MAX)
+
+    static constexpr int   SHAKE_FRAMES_DEFAULT = 3;
+    static constexpr float SHAKE_AMP_MAX        = 5.0f;   // потолок, чтобы не улетало
 };
 
 #endif // GAME_H
