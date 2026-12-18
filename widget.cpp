@@ -118,7 +118,7 @@ void Widget::paintEvent(QPaintEvent *event)
 
     // Для отладки.
     p.setPen(Qt::green);
-    p.drawText(width() - 80, 16, QString("FPS: %1").arg(fps));
+    p.drawText(m_contentWidth - 80, 16, QString("FPS: %1").arg(fps));
 }
 
 void Widget::timerEvent(QTimerEvent *event)

@@ -108,6 +108,7 @@ bool Game::gameInitialize(int w, int h)
 void Game::gameEnd()
 {
     m_game_engine->cleanupSprites();
+    m_particles.clear();
 }
 
 void Game::gameStart()
@@ -440,6 +441,8 @@ void Game::newGame()
     m_paddleShieldFrames = 0;
 
     resetBallAcceleration();
+
+    m_particles.clear();
 }
 
 void Game::gameActivate()
@@ -521,6 +524,7 @@ void Game::gamePaint(QPainter* p)
         if (!m_game_win)
         {
             m_game_engine->drawSprites(p);
+            drawParticles(p);
 
             int startX = 10;
             int spacing = m_pixmap_paddle_sm.width() + 5;
@@ -576,6 +580,7 @@ void Game::gameCycle()
             {
                 processKeys();
                 m_game_engine->updateSprites();
+                updateParticles();
 
                 updateSaucer();
 
@@ -1007,6 +1012,7 @@ void Game::createNewLevel(Sprite* pSpriteHitter)
     m_solidOnlyHits = 0;
 
     resetBallAcceleration();
+    m_particles.clear();
 
     // Отменить респавн и удалить врага
     if (m_enemyRespawnTimer->isActive())
@@ -1149,6 +1155,8 @@ void Game::collisBallBricks(Sprite* pSpriteHitter, Sprite* pSpriteHittee)
         --m_count_blocks;
 
         triggerShake(2.0f, SHAKE_FRAMES_DEFAULT);
+        spawnBlockParticles(pSpriteHittee->getPosition(),
+                            blockColorFor(blockPix), 10);
 
         m_speedAccel = qMin(m_speedAccel + SPEED_ACCEL_PER_BLOCK, SPEED_ACCEL_MAX);
 
@@ -1293,6 +1301,8 @@ void Game::collisBallBricks(Sprite* pSpriteHitter, Sprite* pSpriteHittee)
                 --m_count_blocks;
 
                 triggerShake(2.0f, SHAKE_FRAMES_DEFAULT);
+                spawnBlockParticles(pSpriteHittee->getPosition(),
+                                    blockColorFor(blockPix), 14);
 
                 m_speedAccel = qMin(m_speedAccel + SPEED_ACCEL_PER_BLOCK, SPEED_ACCEL_MAX);
             }
@@ -1303,6 +1313,8 @@ void Game::collisBallBricks(Sprite* pSpriteHitter, Sprite* pSpriteHittee)
                 --m_count_blocks;
 
                 triggerShake(2.0f, SHAKE_FRAMES_DEFAULT);
+                spawnBlockParticles(pSpriteHittee->getPosition(),
+                                    blockColorFor(blockPix), 14);
 
                 m_speedAccel = qMin(m_speedAccel + SPEED_ACCEL_PER_BLOCK, SPEED_ACCEL_MAX);
             }
@@ -1387,6 +1399,7 @@ void Game::loseLife()
     m_solidOnlyHits = 0;
 
     resetBallAcceleration();
+    m_particles.clear();
 
     if (m_num_lives == 0)
     {
@@ -1470,6 +1483,94 @@ double Game::effectiveBaseBallSpeed() const
 void Game::resetBallAcceleration()
 {
     m_speedAccel = 0.0f;
+}
+
+QColor Game::blockColorFor(const QPixmap &pix) const
+{
+    if (pix == m_pixmap_block_blue)
+        return QColor( 90, 150, 230);
+    if (pix == m_pixmap_block_2hit)
+        return QColor(200,  90,  70);
+    if (pix == m_pixmap_block_damaged)
+        return QColor(150,  70,  60);
+    if (pix == m_pixmap_block)
+        return QColor(190, 190, 210);
+
+    return QColor(220, 220, 220);
+}
+
+void Game::spawnBlockParticles(const QRect &blockRect, const QColor &color, int count)
+{
+    const QPointF center(blockRect.center().x(), blockRect.center().y());
+
+    // Ускоренный мяч → более «энергичный» разлёт
+    const double energyBoost = 1.0 + m_speedAccel * 0.25;
+
+    for (int i = 0; i < count; ++i)
+    {
+        Particle pt;
+        pt.pos = center;
+        pt.pos.rx() += random(-3, 3);   // лёгкий разброс, чтобы не слипались
+        pt.pos.ry() += random(-3, 3);
+
+        // Радиальный разлёт
+        const double angle = random(0, 359) * M_PI / 180.0;
+        const double speed = (random(15, 35) / 10.0) * energyBoost;   // 1.5..3.5 * boost
+        pt.vel = QPointF(std::cos(angle) * speed, std::sin(angle) * speed);
+
+        pt.color   = color;
+        pt.size    = static_cast<float>(random(2, 5));
+        pt.life    = static_cast<float>(random(18, 30));
+        pt.maxLife = pt.life;
+
+        m_particles.append(pt);
+    }
+
+    // Обрезка при переполнении (важно для fast-ball, который пробивает
+    // несколько блоков в одном кадре)
+    while (m_particles.size() > MAX_PARTICLES)
+        m_particles.removeFirst();
+}
+
+void Game::updateParticles()
+{
+    const float GRAVITY = 0.35f;   // пикселей/кадр²
+    const float DRAG    = 0.97f;   // лёгкое торможение
+
+    for (int i = m_particles.size() - 1; i >= 0; --i)
+    {
+        Particle& pt = m_particles[i];
+
+        pt.vel.setY(pt.vel.y() + GRAVITY);
+        pt.vel *= DRAG;
+
+        pt.pos += pt.vel;
+        pt.life -= 1.0f;
+
+        if (pt.life <= 0.0f)
+            m_particles.removeAt(i);
+    }
+}
+
+void Game::drawParticles(QPainter *p)
+{
+    if (m_particles.isEmpty())
+        return;
+
+    for (const Particle& pt : m_particles)
+    {
+        const float t     = pt.life / pt.maxLife;             // 1 → 0
+        const int   alpha = static_cast<int>(qBound(0.0f, t * 255.0f, 255.0f));
+
+        QColor c = pt.color;
+        c.setAlpha(alpha);
+
+        // Квадратики без сглаживания — в стиле пиксель-арта остальных спрайтов
+        p->fillRect(QRectF(pt.pos.x() - pt.size * 0.5f,
+                           pt.pos.y() - pt.size * 0.5f,
+                           pt.size, pt.size),
+                    c);
+    }
 }
 
 void Game::spriteDying(Sprite* pSprite)

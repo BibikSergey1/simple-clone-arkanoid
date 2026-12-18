@@ -208,6 +208,25 @@ private:
 
     static constexpr int   SHAKE_FRAMES_DEFAULT = 3;
     static constexpr float SHAKE_AMP_MAX        = 5.0f;   // потолок, чтобы не улетало
+
+    // --- Система частиц ---
+    struct Particle
+    {
+        QPointF pos;
+        QPointF vel;
+        QColor  color;
+        float   size    = 3.0f;
+        float   life    = 0.0f;
+        float   maxLife = 1.0f;
+    };
+    QVector<Particle> m_particles;
+
+    QColor blockColorFor(const QPixmap& pix) const;
+    void   spawnBlockParticles(const QRect& blockRect, const QColor& color, int count = 14);
+    void   updateParticles();
+    void   drawParticles(QPainter* p);
+
+    static constexpr int MAX_PARTICLES = 400;  // защита от лавины при fast-ball
 };
 
 #endif // GAME_H
