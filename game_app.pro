@@ -26,11 +26,13 @@ DEFINES += QT_DEPRECATED_WARNINGS
 # Input
 HEADERS += Background.h game.h GameEngine.h sprite.h widget.h \
     EnemySprite.h \
+    ParticleSystem.h \
     common.h
     
 FORMS += widget.ui \
     
 SOURCES += Background.cpp game.cpp GameEngine.cpp main.cpp sprite.cpp widget.cpp \
+    ParticleSystem.cpp \
      \
     EnemySprite.cpp
 
